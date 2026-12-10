@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>書類撮影デモ</title>
+<meta name="claude:search" content="スマートフォンで書類をスキャンするデモ画面です。カメラ映像から書類の輪郭を検出して自動で撮影するか、保存済みの写真やPDFを選び、端末の中で切り抜きと傾き補正をして1つのPDFにまとめます。四隅のドラッグによる範囲調整と、ぼやけや見切れの簡易チェックもあります。白地に緑のアクセントのスマホ向けスキャナー風の画面です。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a calm, shipped-looking mobile tool for submitting documents
+   IDEA a pocket document scanner: live viewfinder, then a tray of pages that becomes one PDF
+   PICTURE the page tray itself, with live thumbnails and quality checks
+   COLOUR white ground, ink, deep green action, mint header field, amber-brown warnings
+   TYPE Noto Sans JP throughout, weight contrast for hierarchy
+   LAYOUT one centred column (max 720px); full-screen scanner and corner editor on top */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1513);--ink:light-dark(#10131a,#e6eee9);--sub:light-dark(#4b5560,#a7b4ad);--line:light-dark(#dde3df,#2a3630);--field:light-dark(#dcf3e6,#13281f);--acc:light-dark(#0a7c52,#4fd39c);--accink:light-dark(#ffffff,#05140d);--card:light-dark(#f6f8f7,#16201b);--warn:light-dark(#9a4a06,#f2a65a);--warnbg:light-dark(#fff3e6,#2b1d0f);--ok:light-dark(#0a7c52,#4fd39c)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip}
+.top{background:var(--field);padding:20px max(16px,env(safe-area-inset-left)) 18px}
+.wrap{max-width:720px;margin:0 auto}
+h1{font-size:clamp(24px,6vw,34px);line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-size:19px;margin:0 0 10px}
+.lead{margin:0;color:var(--sub);font-size:14px}
+.lead b{color:var(--ink);font-weight:500}
+main{padding:16px max(16px,env(safe-area-inset-left)) 40px}
+.who{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:6px}
+.who label{display:block;font-size:13px;color:var(--sub);margin-bottom:2px}
+input[type=text],select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+.smp{font-size:13px;color:var(--sub);margin:0 0 16px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.tab{font:inherit;font-size:14px;font-weight:500;padding:9px 6px;min-height:56px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;cursor:pointer;line-height:1.3}
+.tab small{display:block;font-size:12px;font-weight:400;color:var(--sub);margin-top:2px}
+.tab[aria-selected=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.tab.done small{color:var(--ok);font-weight:500}
+.hint{margin:0 0 12px;font-size:14px;color:var(--sub)}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:6px}
+.pick .wide{grid-column:1/-1}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:16px;font-weight:500;min-height:52px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:center}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+.btn:focus-visible,.tab:focus-visible,.mini:focus-visible,.hd:focus-visible,.shut:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn svg{width:22px;height:22px;flex:none}
+.cvs{font-size:13px;color:var(--sub);margin:0 0 14px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pages{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}
+.pg{display:grid;grid-template-columns:116px minmax(0,1fr);gap:12px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.pg .th{width:116px;height:116px;border-radius:8px;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line)}
+.pg .th img{max-width:100%;max-height:100%;display:block}
+.pg .th.pdf{font-weight:700;color:var(--acc);font-size:20px}
+.pg b{display:block;font-size:15px}
+.pg .dim{font-size:13px;color:var(--sub);overflow-wrap:anywhere}
+.chk{list-style:none;margin:4px 0 6px;padding:0;font-size:13px;display:grid;gap:3px}
+.chk li{padding:2px 8px;border-radius:6px;line-height:1.45}
+.chk .warn{background:var(--warnbg);color:var(--warn)}
+.chk .ok{color:var(--ok)}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.mini{font:inherit;font-size:13px;min-height:36px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.empty{border:1.5px dashed var(--line);border-radius:14px;padding:22px 16px;text-align:center;color:var(--sub);font-size:14px;margin-bottom:18px}
+.out{border-top:1px solid var(--line);padding-top:18px}
+dl{margin:0 0 14px;display:grid;gap:8px}
+dt{font-size:13px;color:var(--sub)}
+dd{margin:0;font-size:14px;overflow-wrap:anywhere;font-weight:500}
+.res{margin-top:12px;padding:14px;border-radius:14px;background:var(--field)}
+.res p{margin:0 0 10px;font-size:14px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.note{font-size:13px;color:var(--sub);margin:14px 0 0}
+.ov{position:fixed;inset:0;z-index:20;background:#0b0f0d;color:#eef3f0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.ov[hidden]{display:none}
+.edh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}
+.edh b{font-size:16px}
+.edh .mini{background:transparent;color:#eef3f0;border-color:#3a4640}
+.edh .mini.go{background:#4fd39c;border-color:#4fd39c;color:#05140d;font-weight:700}
+.sw{flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:18px;min-height:0}
+.stage{position:relative;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.hd{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;touch-action:none;cursor:grab;background:transparent;border:0;padding:0}
+.hd::after{content:"";position:absolute;inset:12px;border-radius:50%;background:#4fd39c;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.edm{min-height:44px;padding:4px 16px;font-size:14px;color:#c9d6cf;text-align:center}
+.edm.warn{color:#f2b26a}
+.edb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 14px 14px}
+.edb .btn,.scf .btn{background:#18211d;color:#eef3f0;border-color:#33403a;font-size:14px;min-height:48px}
+.edb .btn.pri,.scf .btn.pri{background:#4fd39c;border-color:#4fd39c;color:#05140d;font-size:16px}
+.edb .btn.pri{grid-column:1/-1}
+.busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(11,15,13,.72);font-size:15px}
+.busy[hidden]{display:none}
+.vbox{flex:1;position:relative;min-height:0;overflow:hidden}
+.vbox video,.vbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.vbox video{object-fit:contain}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+.flash.on{opacity:.85;transition:none}
+.scb{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;padding:10px 18px 16px}
+.shut{width:72px;height:72px;border-radius:50%;border:4px solid #eef3f0;background:#4fd39c;cursor:pointer;padding:0}
+.shut:active{transform:scale(.94)}
+.last{width:56px;height:56px;border-radius:8px;object-fit:cover;border:1px solid #3a4640;background:#18211d}
+.last[hidden]{visibility:hidden;display:block}
+.tog{justify-self:end;font:inherit;font-size:13px;min-height:44px;padding:4px 12px;border-radius:22px;border:1px solid #3a4640;background:#18211d;color:#eef3f0;cursor:pointer}
+.tog[aria-pressed=true]{border-color:#4fd39c;color:#4fd39c}
+.scf{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px;background:#0b0f0d;text-align:center;font-size:15px}
+.scf[hidden]{display:none}
+.scf p{margin:0;color:#c9d6cf}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(92vw,560px);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-size:14px;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast,.flash{transition:none}}
+@media (max-width:420px){.pick .btn{font-size:15px;gap:5px;padding:10px 6px;white-space:nowrap}.pick .btn svg{width:18px;height:18px}.pg{grid-template-columns:88px minmax(0,1fr)}.pg .th{width:88px;height:88px}.who{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>書類の提出（デモ）</h1>
+    <p class="lead">スキャン・撮影するか、保存済みの写真・PDFを選ぶと、<b>この端末の中だけで</b>切り抜き・傾き補正をしてPDFにまとめます。画像はどこにも送信・保存されません。</p>
+  </div>
+</header>
+<main class="wrap">
+  <div class="who">
+    <div><label for="co">所属会社</label><select id="co"><option>株式会社A運送</option><option>株式会社B物流</option></select></div>
+    <div><label for="nm">ドライバー氏名</label><input id="nm" type="text" value="山田太郎" autocomplete="off"></div>
+  </div>
+  <p class="smp">会社名と氏名はサンプルです。本番では申請URLから自動で入ります。</p>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <p class="hint" id="hint"></p>
+  <div class="pick">
+    <button class="btn pri wide" id="scanBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><path d="M8 12h8"/></svg>スキャンする（自動撮影）</button>
+    <label class="btn" for="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>カメラで撮影</label>
+    <label class="btn" for="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4"/></svg>写真・PDFを選ぶ</label>
+  </div>
+  <p class="cvs" id="cvs">輪郭検出エンジンを読み込んでいます…</p>
+  <input class="vh" id="cam" type="file" accept="image/*" capture="environment">
+  <input class="vh" id="lib" type="file" accept="image/*,application/pdf,.pdf" multiple>
+  <ol class="pages" id="pages"></ol>
+  <div class="empty" id="empty">まだ書類がありません。上のボタンからスキャン・撮影するか、写真・PDFを選んでください。</div>
+
+  <section class="out">
+    <h2>PDFにまとめる</h2>
+    <dl>
+      <div><dt>ファイル名</dt><dd id="fn"></dd></div>
+      <div><dt>保存先（予定・SharePoint）</dt><dd id="fp"></dd></div>
+    </dl>
+    <button class="btn pri" id="make" style="width:100%">PDFを作成</button>
+    <div class="res" id="res" hidden>
+      <p id="resTxt"></p>
+      <div class="row2">
+        <button class="btn" id="save">PDFを保存</button>
+        <button class="btn" id="submit">提出する</button>
+      </div>
+    </div>
+    <p class="note">デモのため「提出する」を押しても送信はしません。ぼやけ判定などの基準値は仮のもので、本番では実際の免許証・車検証で調整します。</p>
+  </section>
+</main>
+
+<div class="ov" id="sc" hidden role="dialog" aria-modal="true" aria-labelledby="sct">
+  <div class="edh"><b id="sct">スキャン</b><button class="mini go" id="scX">完了</button></div>
+  <div class="vbox" id="vbox">
+    <video id="vid" playsinline muted autoplay></video>
+    <canvas id="vov"></canvas>
+    <div class="flash" id="flash"></div>
+    <div class="scf" id="scFail" hidden>
+      <p>この画面ではカメラ映像を直接使えません。<br>（Claudeのページ内ではブラウザの制限でカメラ映像が使えません。本番のアプリでは使えます。）</p>
+      <label class="btn pri" for="cam">通常のカメラで撮影する</label>
+      <button class="btn" id="scFailX">閉じる</button>
+    </div>
+  </div>
+  <div class="edm" id="scm">書類全体が画面に入るように映してください。</div>
+  <div class="scb">
+    <img class="last" id="scLast" alt="直前に撮影した書類" hidden>
+    <button class="shut" id="shut" aria-label="手動で撮影"></button>
+    <button class="tog" id="autoT" aria-pressed="true">自動撮影 ON</button>
+  </div>
+</div>
+
+<div class="ov" id="ed" hidden role="dialog" aria-modal="true" aria-labelledby="edt">
+  <div class="edh"><b id="edt">範囲を合わせる</b><button class="mini" id="edX">キャンセル</button></div>
+  <div class="sw" id="sw">
+    <div class="stage" id="stage">
+      <canvas id="disp"></canvas>
+      <svg id="ovl"><polygon id="poly" fill="rgba(79,211,156,.16)" stroke="#4fd39c" stroke-width="2"/></svg>
+      <button class="hd" aria-label="左上の角"></button><button class="hd" aria-label="右上の角"></button><button class="hd" aria-label="右下の角"></button><button class="hd" aria-label="左下の角"></button>
+    </div>
+    <div class="busy" id="busy">読み込み中…</div>
+  </div>
+  <div class="edm" id="edm">四隅の丸をドラッグして、書類の角に合わせてください。</div>
+  <div class="edb">
+    <button class="btn" id="edRot">回転 0°</button>
+    <button class="btn" id="edAuto">自動検出</button>
+    <button class="btn" id="edAll">全体を使う</button>
+    <button class="btn pri" id="edOk">この範囲で補正する</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const DOCS = [
+  {id:'license', name:'運転免許証', need:2, labels:['表面','裏面'], hint:'表面→裏面の順に2枚。1つのPDFにまとめます。'},
+  {id:'shaken', name:'車検証', need:1, labels:[], hint:'書類の全体が写るように撮影してください。'},
+  {id:'hoken', name:'任意保険証券', need:1, labels:[], hint:'複数ページある場合はすべて撮影・選択してください。順番は後から入れ替えられます。'}
+];
+const CV_URL = 'https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js';
+const items = {license:[], shaken:[], hoken:[]};
+let cur = 'license', replaceIdx = -1, queue = [], ed = null, pdfBlob = null, dl = null, CV = null;
+const MAXSRC = 2400, MAXOUT = 2200, MAXBYTES = 25*1024*1024;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mk = (w,h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const free = c => { if (c) { c.width = 0; c.height = 0; } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+const toJpeg = (c, q) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('jpeg')), 'image/jpeg', q));
+let tt;
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 3600); }
+function today(){ const d = new Date(); return d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0'); }
+const doc = () => DOCS.find(d => d.id === cur);
+const cleanName = s => s.replace(/[\s　]+/g,'').replace(/[\\/:*?"<>|]/g,'') || '氏名未入力';
+const fileName = () => cleanName($('#nm').value) + '_' + doc().name + '_' + today() + '.pdf';
+const folder = () => '人事／' + $('#co').value + '／' + cleanName($('#nm').value) + '／' + doc().name + '／';
+
+/* ---------- OpenCV（輪郭検出エンジン）の読み込み ---------- */
+async function waitCV(){
+  for (let i = 0; i < 1200; i++){
+    let c = window.cv;
+    /* OpenCVのModuleは then を持つため、Promiseの解決値にすると無限ループになる。値は返さずに保持する */
+    if (c instanceof Promise){ try { c = await new Promise((res, rej) => c.then(m => res({m}), rej)); c = c.m; } catch (e) { c = null; } }
+    if (c && c.Mat && c.findContours){ CV = c; return true; }
+    await sleep(100);
+  }
+  throw new Error('timeout');
+}
+(() => {
+  const s = document.createElement('script'); s.src = CV_URL; s.async = true;
+  s.onload = () => waitCV().then(() => { $('#cvs').textContent = '輪郭検出エンジン：準備完了'; }, () => { $('#cvs').textContent = '輪郭検出エンジンを読み込めませんでした。簡易検出を使います。'; });
+  s.onerror = () => { $('#cvs').textContent = '輪郭検出エンジンを読み込めませんでした（通信状況を確認してください）。簡易検出を使います。'; };
+  document.head.appendChild(s);
+})();
+
+/* ---------- 画面描画 ---------- */
+function pagesOf(id){ return items[id].reduce((n,it) => n + (it.kind === 'pdf' ? it.pages : 1), 0); }
+function render(){
+  $('#tabs').innerHTML = DOCS.map(d => {
+    const n = pagesOf(d.id), ok = n >= d.need;
+    const st = n === 0 ? '未提出' : ok ? n + 'ページ ✓' : 'あと' + (d.need - n) + '枚';
+    return '<button class="tab' + (ok ? ' done' : '') + '" role="tab" aria-selected="' + (d.id === cur) + '" data-id="' + d.id + '">' + d.name + '<small>' + st + '</small></button>';
+  }).join('');
+  $('#hint').textContent = doc().hint;
+  const list = items[cur], labels = doc().labels;
+  $('#empty').hidden = list.length > 0;
+  $('#pages').innerHTML = list.map((it,i) => {
+    const title = (i+1) + '. ' + (labels[i] || 'ページ');
+    const th = it.kind === 'pdf' ? '<div class="th pdf">PDF</div>' : '<div class="th"><img alt="' + esc(title) + 'の補正後プレビュー" src="' + it.thumb + '"></div>';
+    const dim = it.kind === 'pdf' ? esc(it.name) + '・' + it.pages + 'ページ' : it.w + '×' + it.h + 'px・' + Math.round(it.jpg.size/1024) + 'KB';
+    const chk = (it.checks || []).map(c => '<li class="' + c.lv + '">' + esc(c.t) + '</li>').join('');
+    const acts = (it.kind === 'img' ? '<button class="mini" data-a="edit">範囲を調整</button><button class="mini" data-a="retake">撮り直す</button>' : '') +
+      '<button class="mini" data-a="up" aria-label="上へ"' + (i ? '' : ' disabled') + '>↑</button><button class="mini" data-a="down" aria-label="下へ"' + (i < list.length-1 ? '' : ' disabled') + '>↓</button><button class="mini" data-a="del">削除</button>';
+    return '<li class="pg" data-i="' + i + '">' + th + '<div><b>' + esc(title) + '</b><div class="dim">' + dim + '</div><ul class="chk">' + chk + '</ul><div class="acts">' + acts + '</div></div></li>';
+  }).join('');
+  $('#fn').textContent = fileName();
+  $('#fp').textContent = folder();
+  $('#make').disabled = list.length === 0;
+}
+function invalidate(){ pdfBlob = null; $('#res').hidden = true; render(); }
+
+/* ---------- 画像の読み込み ---------- */
+async function loadCanvas(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const s = Math.min(1, MAXSRC / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = mk(Math.round(img.naturalWidth*s), Math.round(img.naturalHeight*s));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------- 共通 ---------- */
+function polyArea(q){ let a = 0; for (let i = 0; i < 4; i++){ const [x1,y1] = q[i], [x2,y2] = q[(i+1)%4]; a += x1*y2 - x2*y1; } return Math.abs(a)/2; }
+function order(pts){
+  const cx = pts.reduce((s,p) => s+p[0], 0)/4, cy = pts.reduce((s,p) => s+p[1], 0)/4;
+  const o = pts.slice().sort((a,b) => Math.atan2(a[1]-cy, a[0]-cx) - Math.atan2(b[1]-cy, b[0]-cx));
+  let k = 0; o.forEach((p,i) => { if (p[0]+p[1] < o[k][0]+o[k][1]) k = i; });
+  return o.slice(k).concat(o.slice(0,k));
+}
+const qDist = (a,b) => Math.max(...a.map((p,i) => Math.hypot(p[0]-b[i][0], p[1]-b[i][1])));
+const nearEdge = q => q.some(([x,y]) => x < .012 || y < .012 || x > .988 || y > .988);
+function gray(c, maxSide){
+  const k = Math.min(1, maxSide / Math.max(c.width, c.height));
+  const w = Math.max(8, Math.round(c.width*k)), h = Math.max(8, Math.round(c.height*k));
+  const t = mk(w,h), x = t.getContext('2d', {willReadFrequently:true});
+  x.drawImage(c, 0, 0, w, h);
+  const d = x.getImageData(0,0,w,h).data, g = new Float32Array(w*h);
+  for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = .299*d[j] + .587*d[j+1] + .114*d[j+2];
+  free(t);
+  return {g, w, h};
+}
+
+/* ---------- 輪郭検出（OpenCV）: エッジ・二値化の複数方式で四角形を探す ---------- */
+function detectCV(src, maxSide){
+  const cv = CV, k = Math.min(1, maxSide / Math.max(src.width, src.height));
+  const w = Math.round(src.width*k), h = Math.round(src.height*k), A = w*h;
+  const t = mk(w,h); t.getContext('2d').drawImage(src, 0, 0, w, h);
+  const mats = [], M = m => (mats.push(m), m), cands = [];
+  const collect = bin => {
+    const cs = M(new cv.MatVector()), hi = M(new cv.Mat());
+    cv.findContours(bin, cs, hi, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+    for (let i = 0; i < cs.size(); i++){
+      const c = cs.get(i), a = cv.contourArea(c);
+      if (a > .08*A && a < .985*A){
+        const peri = cv.arcLength(c, true); let got = false;
+        for (const e of [.02, .03, .045]){
+          const ap = new cv.Mat(); cv.approxPolyDP(c, ap, e*peri, true);
+          if (ap.rows === 4 && cv.isContourConvex(ap)){
+            const p = []; for (let j = 0; j < 4; j++) p.push([ap.data32S[j*2], ap.data32S[j*2+1]]);
+            cands.push({q:p, a:cv.contourArea(ap), exact:true}); got = true;
+          }
+          ap.delete(); if (got) break;
+        }
+        if (!got && a > .15*A){
+          const r = cv.minAreaRect(c), p = cv.RotatedRect.points(r).map(v => [v.x, v.y]);
+          cands.push({q:p, a:a*.8, exact:false});
+        }
+      }
+      c.delete();
+    }
+  };
+  try {
+    const img = M(cv.imread(t)), g = M(new cv.Mat());
+    cv.cvtColor(img, g, cv.COLOR_RGBA2GRAY);
+    cv.GaussianBlur(g, g, new cv.Size(5,5), 0);
+    const hist = new Array(256).fill(0); for (const v of g.data) hist[v]++;
+    let acc = 0, med = 128; for (let i = 0; i < 256; i++){ acc += hist[i]; if (acc >= A/2){ med = i; break; } }
+    const k3 = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3,3)));
+    const k7 = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(7,7)));
+    for (const [lo,hi] of [[Math.max(10,.66*med), Math.min(255,1.33*med)], [30, 90]]){
+      const e = M(new cv.Mat()); cv.Canny(g, e, lo, hi); cv.dilate(e, e, k3); collect(e);
+    }
+    const th = M(new cv.Mat()); cv.threshold(g, th, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
+    cv.morphologyEx(th, th, cv.MORPH_CLOSE, k7); collect(th);
+    const inv = M(new cv.Mat()); cv.bitwise_not(th, inv); collect(inv);
+    const hsv = M(new cv.Mat()), ch = M(new cv.MatVector()), rgb = M(new cv.Mat());
+    cv.cvtColor(img, rgb, cv.COLOR_RGBA2RGB); cv.cvtColor(rgb, hsv, cv.COLOR_RGB2HSV); cv.split(hsv, ch);
+    const sat = ch.get(1); M(sat); cv.GaussianBlur(sat, sat, new cv.Size(5,5), 0);
+    const es = M(new cv.Mat()); cv.Canny(sat, es, 30, 90); cv.dilate(es, es, k3); collect(es);
+  } catch (e) { return null; }
+  finally { mats.forEach(m => { try { m.delete(); } catch (_) {} }); free(t); }
+  if (!cands.length) return null;
+  cands.forEach(c => { c.q = order(c.q.map(([x,y]) => [Math.min(1,Math.max(0,x/w)), Math.min(1,Math.max(0,y/h))])); c.s = c.a * (c.exact ? 1 : .85) * (nearEdge(c.q) ? .9 : 1); });
+  cands.sort((a,b) => b.s - a.s);
+  const b = cands[0];
+  return {q:b.q, touches:nearEdge(b.q), exact:b.exact};
+}
+
+/* ---------- 簡易検出（OpenCVが使えないとき） ---------- */
+function blur(g, w, h, r){
+  const a = new Float32Array(g.length), b = new Float32Array(g.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){ let s = 0, n = 0; for (let k = -r; k <= r; k++){ const xx = x+k; if (xx >= 0 && xx < w){ s += g[y*w+xx]; n++; } } a[y*w+x] = s/n; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){ let s = 0, n = 0; for (let k = -r; k <= r; k++){ const yy = y+k; if (yy >= 0 && yy < h){ s += a[yy*w+x]; n++; } } b[y*w+x] = s/n; }
+  return b;
+}
+function otsu(g){
+  const hist = new Float64Array(256); for (const v of g) hist[Math.min(255, v|0)]++;
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i*hist[i];
+  let wB = 0, sB = 0, best = 0, t = 128;
+  for (let i = 0; i < 256; i++){ wB += hist[i]; if (!wB) continue; const wF = g.length - wB; if (!wF) break; sB += i*hist[i];
+    const mB = sB/wB, mF = (sum-sB)/wF, v = wB*wF*(mB-mF)**2; if (v > best){ best = v; t = i; } }
+  return t;
+}
+function detectSimple(src){
+  const {g:g0, w, h} = gray(src, 320), g = blur(g0, w, h, 2), t = otsu(g), n = w*h;
+  let best = null;
+  for (const bright of [true, false]){
+    const seen = new Uint8Array(n), stack = new Int32Array(n);
+    for (let p0 = 0; p0 < n; p0++){
+      if (seen[p0] || (g[p0] > t) !== bright) continue;
+      let sp = 0, area = 0, border = 0; stack[sp++] = p0; seen[p0] = 1;
+      let sMin = 1e9, sMax = -1e9, dMin = 1e9, dMax = -1e9, tl, br, tr, bl;
+      while (sp){
+        const p = stack[--sp], x = p % w, y = (p / w) | 0; area++;
+        if (x === 0 || y === 0 || x === w-1 || y === h-1) border++;
+        const s = x+y, d = x-y;
+        if (s < sMin){ sMin = s; tl = [x,y]; } if (s > sMax){ sMax = s; br = [x,y]; }
+        if (d > dMax){ dMax = d; tr = [x,y]; } if (d < dMin){ dMin = d; bl = [x,y]; }
+        for (const q of [x > 0 ? p-1 : -1, x < w-1 ? p+1 : -1, y > 0 ? p-w : -1, y < h-1 ? p+w : -1])
+          if (q >= 0 && !seen[q] && (g[q] > t) === bright){ seen[q] = 1; stack[sp++] = q; }
+      }
+      const fr = area/n, bt = border / (2*(w+h));
+      if (fr < .08 || fr > .97 || bt > .35) continue;
+      const score = area * (1 - bt) * (bright ? 1.15 : 1);
+      if (!best || score > best.score) best = {score, q:[tl,tr,br,bl]};
+    }
+  }
+  if (!best) return null;
+  const q = best.q.map(([x,y]) => [(x+.5)/w, (y+.5)/h]);
+  if (polyArea(q) < .06) return null;
+  return {q, touches:nearEdge(q), exact:false};
+}
+const detect = (src, maxSide) => (CV && detectCV(src, maxSide)) || detectSimple(src);
+
+/* ---------- 台形補正（射影変換） ---------- */
+function solve(A, b){
+  const n = b.length;
+  for (let i = 0; i < n; i++){
+    let m = i; for (let r = i+1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r;
+    [A[i], A[m]] = [A[m], A[i]]; [b[i], b[m]] = [b[m], b[i]];
+    for (let r = i+1; r < n; r++){ const f = A[r][i] / A[i][i]; for (let c = i; c < n; c++) A[r][c] -= f*A[i][c]; b[r] -= f*b[i]; }
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n-1; i >= 0; i--){ let s = b[i]; for (let c = i+1; c < n; c++) s -= A[i][c]*x[c]; x[i] = s / A[i][i]; }
+  return x;
+}
+function warp(src, qn){
+  const q = qn.map(([x,y]) => [x*src.width, y*src.height]);
+  const dd = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+  let W = Math.max(dd(q[0],q[1]), dd(q[3],q[2])), H = Math.max(dd(q[0],q[3]), dd(q[1],q[2]));
+  const k = Math.min(1, MAXOUT / Math.max(W,H)); W = Math.max(16, Math.round(W*k)); H = Math.max(16, Math.round(H*k));
+  const dst = [[0,0],[W,0],[W,H],[0,H]], A = [], b = [];
+  for (let i = 0; i < 4; i++){ const [X,Y] = dst[i], [x,y] = q[i];
+    A.push([X,Y,1,0,0,0,-X*x,-Y*x]); b.push(x); A.push([0,0,0,X,Y,1,-X*y,-Y*y]); b.push(y); }
+  const [a1,a2,a3,a4,a5,a6,a7,a8] = solve(A, b);
+  const sw = src.width, sh = src.height, sd = src.getContext('2d', {willReadFrequently:true}).getImageData(0,0,sw,sh).data;
+  const out = mk(W,H), ox = out.getContext('2d'), im = ox.createImageData(W,H), o = im.data;
+  for (let Y = 0; Y < H; Y++){
+    for (let X = 0; X < W; X++){
+      const den = a7*X + a8*Y + 1, sx = Math.min(sw-1.001, Math.max(0, (a1*X + a2*Y + a3)/den)), sy = Math.min(sh-1.001, Math.max(0, (a4*X + a5*Y + a6)/den));
+      const x0 = sx|0, y0 = sy|0, fx = sx-x0, fy = sy-y0, i00 = (y0*sw + x0)*4, i10 = i00+4, i01 = i00 + sw*4, i11 = i01+4, j = (Y*W + X)*4;
+      for (let c = 0; c < 3; c++) o[j+c] = (sd[i00+c]*(1-fx) + sd[i10+c]*fx)*(1-fy) + (sd[i01+c]*(1-fx) + sd[i11+c]*fx)*fy;
+      o[j+3] = 255;
+    }
+  }
+  ox.putImageData(im, 0, 0);
+  return out;
+}
+function rotate(c, r){
+  if (!r) return c;
+  const sw = r % 2, o = mk(sw ? c.height : c.width, sw ? c.width : c.height), x = o.getContext('2d');
+  x.translate(o.width/2, o.height/2); x.rotate(r*Math.PI/2); x.drawImage(c, -c.width/2, -c.height/2);
+  free(c); return o;
+}
+
+/* ---------- 品質チェック（目安） ---------- */
+function assess(c, info){
+  const {g, w, h} = gray(c, 1000), out = [];
+  let m = 0, m2 = 0, cnt = 0, mean = 0, glare = 0;
+  for (let y = 1; y < h-1; y++) for (let x = 1; x < w-1; x++){
+    const i = y*w + x, L = 4*g[i] - g[i-1] - g[i+1] - g[i-w] - g[i+w]; m += L; m2 += L*L; cnt++;
+  }
+  for (const v of g){ mean += v; if (v > 250) glare++; }
+  mean /= g.length; glare /= g.length;
+  const sharp = Math.round(m2/cnt - (m/cnt)**2);
+  if (sharp < 60) out.push({lv:'warn', t:'ぼやけている可能性があります（鮮明度 ' + sharp + '）'});
+  if (info.touches) out.push({lv:'warn', t:'書類の端が写真の端に接しています。見切れていないか確認してください'});
+  if (Math.min(c.width, c.height) < 700) out.push({lv:'warn', t:'解像度が低めです。文字が読み取れない可能性があります'});
+  if (mean < 70) out.push({lv:'warn', t:'暗めの写真です'});
+  if (glare > .12) out.push({lv:'warn', t:'光の反射（白飛び）が多い可能性があります'});
+  if (info.doc === 'license' && c.height > c.width) out.push({lv:'warn', t:'縦長になっています。向きを確認してください'});
+  if (!out.length) out.push({lv:'ok', t:'チェック問題なし（鮮明度 ' + sharp + '）'});
+  return out;
+}
+
+/* ---------- 補正してページに追加 ---------- */
+async function addItem(src, q, rot, touches, file, docId, replace){
+  const out = rotate(warp(src, q), rot);
+  const checks = assess(out, {touches, doc:docId});
+  const jpg = await toJpeg(out, .88);
+  const ts = Math.min(1, 240 / Math.max(out.width, out.height)), tc = mk(Math.round(out.width*ts), Math.round(out.height*ts));
+  tc.getContext('2d').drawImage(out, 0, 0, tc.width, tc.height);
+  const it = {kind:'img', file, q:q.map(p => p.slice()), rot, touches, jpg, w:out.width, h:out.height, thumb:tc.toDataURL('image/jpeg', .8), checks};
+  free(out); free(tc);
+  const list = items[docId];
+  if (replace >= 0 && replace < list.length) list[replace] = it; else list.push(it);
+  invalidate();
+  return it;
+}
+
+/* ---------- スキャン（カメラ映像から自動撮影） ---------- */
+const sc = {stream:null, timer:0, hist:[], last:null, armed:true, capAt:0, auto:true, busy:false, small:mk(2,2)};
+function waitMsg(){ const d = doc(), n = pagesOf(cur); return d.labels.length ? (n >= d.need ? '必要な枚数がそろいました。「完了」を押してください。' : '撮影しました。裏返して' + (d.labels[n] || '次の面') + 'を映してください。') : '撮影しました。次のページを映すか、「完了」を押してください。'; }
+function scMsg(t){ $('#scm').textContent = t; }
+function scTitle(){
+  const d = doc(), n = pagesOf(cur);
+  $('#sct').textContent = d.name + '：' + (d.labels[n] ? d.labels[n] + 'をスキャン' : (n + 1) + '枚目をスキャン');
+}
+async function openScan(){
+  $('#sc').hidden = false; document.body.style.overflow = 'hidden'; $('#scFail').hidden = true; scTitle();
+  scMsg('カメラを起動しています…');
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nomedia');
+    sc.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:2560}, height:{ideal:1440}}, audio:false});
+  } catch (e) { $('#scFail').hidden = false; scMsg(''); return; }
+  const v = $('#vid'); v.srcObject = sc.stream; try { await v.play(); } catch (e) {}
+  sc.hist = []; sc.last = null; sc.armed = true;
+  scMsg(CV ? '書類全体が画面に入るように映してください。' : '書類全体が画面に入るように映してください（検出エンジン準備中は簡易検出です）。');
+  tick();
+}
+function closeScan(){
+  clearTimeout(sc.timer); sc.timer = 0;
+  if (sc.stream){ sc.stream.getTracks().forEach(t => t.stop()); sc.stream = null; }
+  $('#vid').srcObject = null; $('#sc').hidden = true; document.body.style.overflow = '';
+  const o = $('#vov'); o.getContext('2d').clearRect(0, 0, o.width, o.height);
+}
+function drawOverlay(q, ready){
+  const box = $('#vbox'), v = $('#vid'), o = $('#vov'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = box.clientWidth, H = box.clientHeight;
+  if (o.width !== Math.round(W*dpr) || o.height !== Math.round(H*dpr)){ o.width = Math.round(W*dpr); o.height = Math.round(H*dpr); }
+  const x = o.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0, 0, W, H);
+  if (!q || !v.videoWidth) return;
+  const s = Math.min(W / v.videoWidth, H / v.videoHeight), dw = v.videoWidth*s, dh = v.videoHeight*s, ox = (W-dw)/2, oy = (H-dh)/2;
+  x.beginPath(); q.forEach(([px,py], i) => { const X = ox + px*dw, Y = oy + py*dh; i ? x.lineTo(X,Y) : x.moveTo(X,Y); }); x.closePath();
+  x.fillStyle = ready ? 'rgba(79,211,156,.28)' : 'rgba(79,211,156,.14)'; x.fill();
+  x.lineWidth = ready ? 4 : 2.5; x.strokeStyle = '#4fd39c'; x.stroke();
+}
+function tick(){
+  if (!sc.stream) return;
+  const v = $('#vid');
+  if (v.readyState >= 2 && v.videoWidth && !sc.busy){
+    const k = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight)), s = sc.small;
+    s.width = Math.round(v.videoWidth*k); s.height = Math.round(v.videoHeight*k);
+    s.getContext('2d').drawImage(v, 0, 0, s.width, s.height);
+    const r = detect(s, 480), ok = r && polyArea(r.q) > .1;
+    if (ok){
+      const prev = sc.hist[sc.hist.length-1];
+      if (prev && qDist(prev, r.q) < .025) sc.hist.push(r.q); else sc.hist = [r.q];
+      if (!sc.armed && sc.last && qDist(sc.last, r.q) > .12 && Date.now() - sc.capAt > 1200) sc.armed = true;
+      const n = sc.hist.length;
+      drawOverlay(r.q, n >= 3);
+      if (!sc.armed) scMsg(waitMsg());
+      else if (sc.auto && n >= 7){ capture(avgQ(sc.hist), r.touches); }
+      else scMsg(r.touches ? '書類の端が画面の端に近いです。少し離してください。' : sc.auto ? 'そのまま動かさないでください…' : '書類を検出しました。シャッターを押してください。');
+    } else {
+      sc.hist = []; drawOverlay(null);
+      if (!sc.armed && Date.now() - sc.capAt > 1200) sc.armed = true;
+      scMsg(sc.armed ? '書類全体が画面に入るように映してください。' : waitMsg());
+    }
+  }
+  sc.timer = setTimeout(tick, 120);
+}
+function avgQ(h){ const l = h.slice(-5); return [0,1,2,3].map(i => [l.reduce((s,q) => s+q[i][0], 0)/l.length, l.reduce((s,q) => s+q[i][1], 0)/l.length]); }
+async function capture(q, touches){
+  const v = $('#vid'); if (!v.videoWidth || sc.busy) return;
+  sc.busy = true; sc.hist = []; sc.armed = false; sc.capAt = Date.now();
+  const f = $('#flash'); f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on')));
+  const c = mk(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, 0, 0);
+  scMsg('補正しています…'); await frame();
+  try {
+    let qq = q, tch = touches;
+    const r = detect(c, 900);
+    if (r && (!qq || qDist(r.q, qq) < .06)){ qq = r.q; tch = r.touches; }
+    if (!qq){ qq = [[0,0],[1,0],[1,1],[0,1]]; tch = false; }
+    sc.last = qq;
+    const blob = await toJpeg(c, .92);
+    const it = await addItem(c, qq, 0, tch, new File([blob], 'scan.jpg', {type:'image/jpeg'}), cur, -1);
+    $('#scLast').src = it.thumb; $('#scLast').hidden = false;
+    const d = doc(), n = pagesOf(cur);
+    scTitle();
+    scMsg(it.checks.some(x => x.lv === 'warn') ? '撮影しました（注意点あり。完了後に確認してください）。' : n >= d.need && d.labels.length ? '撮影しました。そろったら「完了」を押してください。' : waitMsg());
+  } catch (e) { toast('撮影に失敗しました。もう一度お試しください。'); sc.armed = true; }
+  free(c); sc.busy = false;
+}
+$('#scanBtn').addEventListener('click', openScan);
+$('#scX').addEventListener('click', closeScan);
+$('#scFailX').addEventListener('click', closeScan);
+$('#shut').addEventListener('click', () => { const h = sc.hist; capture(h.length ? avgQ(h) : null, false); });
+$('#autoT').addEventListener('click', e => { sc.auto = !sc.auto; e.currentTarget.setAttribute('aria-pressed', sc.auto); e.currentTarget.textContent = '自動撮影 ' + (sc.auto ? 'ON' : 'OFF'); sc.hist = []; });
+$('#cam').addEventListener('click', () => { if (!$('#sc').hidden) closeScan(); });
+
+/* ---------- 範囲調整エディタ ---------- */
+const hds = [...document.querySelectorAll('.hd')];
+let dw = 0, dh = 0, drag = -1;
+function layout(){
+  if (!ed || !ed.src) return;
+  const sw = $('#sw'), W = sw.clientWidth - 36, H = sw.clientHeight - 36;
+  const s = Math.min(W / ed.src.width, H / ed.src.height);
+  dw = Math.max(40, Math.floor(ed.src.width*s)); dh = Math.max(40, Math.floor(ed.src.height*s));
+  const st = $('#stage'); st.style.width = dw + 'px'; st.style.height = dh + 'px';
+  const dpr = Math.min(2, window.devicePixelRatio || 1), d = $('#disp');
+  d.width = Math.round(dw*dpr); d.height = Math.round(dh*dpr);
+  d.getContext('2d').drawImage(ed.src, 0, 0, d.width, d.height);
+  place();
+}
+function place(){
+  ed.q.forEach(([x,y], i) => { hds[i].style.left = (x*dw) + 'px'; hds[i].style.top = (y*dh) + 'px'; });
+  $('#poly').setAttribute('points', ed.q.map(([x,y]) => (x*dw) + ',' + (y*dh)).join(' '));
+}
+function msg(t, warn){ const m = $('#edm'); m.textContent = t; m.classList.toggle('warn', !!warn); }
+function autoDetect(){
+  const r = detect(ed.src, 900);
+  if (r){ ed.q = r.q; ed.touches = r.touches; msg(r.touches ? '輪郭を検出しました。書類の端が写真の端に近いので、見切れに注意してください。' : '輪郭を検出しました。ずれていれば四隅の丸をドラッグしてください。', r.touches); }
+  else { ed.q = [[.04,.04],[.96,.04],[.96,.96],[.04,.96]]; ed.touches = false; msg('輪郭を自動検出できませんでした。四隅の丸を書類の角に合わせてください。', true); }
+}
+async function openEditor(job){
+  ed = Object.assign({rot:0}, job, {src:null});
+  $('#ed').hidden = false; document.body.style.overflow = 'hidden'; $('#busy').hidden = false; $('#busy').textContent = '読み込み中…';
+  $('#edRot').textContent = '回転 ' + (ed.rot*90) + '°';
+  await frame();
+  try { ed.src = await loadCanvas(job.file); }
+  catch (e) { closeEditor(); toast('この画像は読み込めませんでした。別の写真を選ぶか、撮り直してください。'); return next(); }
+  if (job.q){ ed.q = job.q.map(p => p.slice()); msg('四隅の丸をドラッグして、書類の角に合わせてください。'); } else autoDetect();
+  $('#busy').hidden = true; layout();
+}
+function closeEditor(){ if (ed) free(ed.src); ed = null; $('#ed').hidden = true; document.body.style.overflow = ''; }
+function next(){ if (queue.length) openEditor(queue.shift()); }
+hds.forEach((hd, i) => {
+  hd.addEventListener('pointerdown', e => { e.preventDefault(); drag = i; hd.setPointerCapture(e.pointerId); hd.style.cursor = 'grabbing'; });
+  hd.addEventListener('pointermove', e => {
+    if (drag !== i || !ed) return;
+    const r = $('#stage').getBoundingClientRect();
+    ed.q[i] = [Math.min(1, Math.max(0, (e.clientX - r.left)/dw)), Math.min(1, Math.max(0, (e.clientY - r.top)/dh))];
+    ed.touches = false; place();
+  });
+  const end = () => { drag = -1; hd.style.cursor = ''; };
+  hd.addEventListener('pointerup', end); hd.addEventListener('pointercancel', end);
+});
+$('#edX').addEventListener('click', () => { closeEditor(); next(); });
+$('#edAuto').addEventListener('click', () => { if (ed && ed.src){ autoDetect(); place(); } });
+$('#edAll').addEventListener('click', () => { if (ed && ed.src){ ed.q = [[0,0],[1,0],[1,1],[0,1]]; ed.touches = false; msg('写真全体を使います（切り抜きなし）。'); place(); } });
+$('#edRot').addEventListener('click', () => { if (!ed) return; ed.rot = (ed.rot + 1) % 4; $('#edRot').textContent = '回転 ' + (ed.rot*90) + '°'; msg('補正後の画像を時計回りに ' + (ed.rot*90) + '° 回転します。'); });
+$('#edOk').addEventListener('click', async () => {
+  if (!ed || !ed.src) return;
+  $('#busy').textContent = '補正しています…'; $('#busy').hidden = false; await frame();
+  try {
+    const it = await addItem(ed.src, ed.q, ed.rot, ed.touches, ed.file, ed.doc, ed.replace);
+    closeEditor();
+    if (it.checks.some(c => c.lv === 'warn')) toast('注意点があります。内容を確認し、必要なら撮り直してください。');
+  } catch (e) { $('#busy').hidden = true; toast('補正に失敗しました。もう一度お試しください。'); return; }
+  next();
+});
+window.addEventListener('resize', () => { if (ed && ed.src) layout(); });
+
+/* ---------- ファイル選択 ---------- */
+async function addPdf(file){
+  const buf = await file.arrayBuffer(), head = new TextDecoder().decode(new Uint8Array(buf.slice(0,5)));
+  if (head !== '%PDF-') { toast(file.name + ' はPDFとして読み込めませんでした。'); return; }
+  try {
+    const p = await PDFLib.PDFDocument.load(buf);
+    items[cur].push({kind:'pdf', name:file.name, bytes:buf, pages:p.getPageCount(), checks:[{lv:'ok', t:'PDFはそのまま結合します'}]});
+    invalidate();
+  } catch (e) { toast(file.name + ' は開けませんでした（パスワード付きPDFなど）。'); }
+}
+async function onFiles(files, fromCam){
+  const rep = replaceIdx; replaceIdx = -1;
+  for (const f of files){
+    if (f.size > MAXBYTES){ toast(f.name + ' は25MBを超えているため使えません。'); continue; }
+    const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+    if (isPdf){ if (!fromCam) await addPdf(f); continue; }
+    if (!/^image\//.test(f.type) && !/\.(jpe?g|png|heic|heif|webp)$/i.test(f.name)){ toast(f.name + ' は対応していない形式です。'); continue; }
+    queue.push({file:f, doc:cur, replace: queue.length === 0 && !ed ? rep : -1});
+  }
+  if (!ed) next();
+}
+$('#cam').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; onFiles(f, true); });
+$('#lib').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; onFiles(f, false); });
+
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b){ cur = b.dataset.id; invalidate(); } });
+$('#pages').addEventListener('click', e => {
+  const b = e.target.closest('button'), li = e.target.closest('.pg'); if (!b || !li) return;
+  const i = +li.dataset.i, list = items[cur], a = b.dataset.a;
+  if (a === 'del'){ list.splice(i,1); invalidate(); }
+  else if (a === 'up' && i > 0){ [list[i-1], list[i]] = [list[i], list[i-1]]; invalidate(); }
+  else if (a === 'down' && i < list.length-1){ [list[i+1], list[i]] = [list[i], list[i+1]]; invalidate(); }
+  else if (a === 'edit'){ const it = list[i]; openEditor({file:it.file, doc:cur, q:it.q, rot:it.rot, replace:i}); }
+  else if (a === 'retake'){ replaceIdx = i; $('#cam').click(); }
+});
+$('#nm').addEventListener('input', () => { pdfBlob = null; $('#res').hidden = true; $('#fn').textContent = fileName(); $('#fp').textContent = folder(); });
+$('#co').addEventListener('change', render);
+
+/* ---------- PDF作成 ---------- */
+$('#make').addEventListener('click', async () => {
+  if (!window.PDFLib){ toast('PDF作成ライブラリを読み込めませんでした。通信状況を確認して再読み込みしてください。'); return; }
+  const btn = $('#make'); btn.disabled = true; btn.textContent = '作成中…'; await frame();
+  try {
+    const pdf = await PDFLib.PDFDocument.create(), M = 24;
+    for (const it of items[cur]){
+      if (it.kind === 'pdf'){
+        const s = await PDFLib.PDFDocument.load(it.bytes.slice(0));
+        (await pdf.copyPages(s, s.getPageIndices())).forEach(p => pdf.addPage(p));
+      } else {
+        const img = await pdf.embedJpg(await it.jpg.arrayBuffer());
+        const land = it.w > it.h, PW = land ? 841.89 : 595.28, PH = land ? 595.28 : 841.89;
+        const s = Math.min((PW - 2*M)/it.w, (PH - 2*M)/it.h), w = it.w*s, h = it.h*s;
+        pdf.addPage([PW, PH]).drawImage(img, {x:(PW-w)/2, y:(PH-h)/2, width:w, height:h});
+      }
+    }
+    pdf.setTitle(fileName().replace(/\.pdf$/,'')); pdf.setCreator('新人ドライバー登録 デモ');
+    const bytes = await pdf.save();
+    pdfBlob = new Blob([bytes], {type:'application/pdf'});
+    const n = pdf.getPageCount(), d = doc();
+    $('#resTxt').textContent = 'PDFを作成しました：' + n + 'ページ・' + (pdfBlob.size/1024/1024).toFixed(2) + 'MB' + (n < d.need ? '（' + d.name + 'はあと' + (d.need - n) + '枚必要です）' : '');
+    $('#res').hidden = false;
+    $('#save').hidden = !dl;
+  } catch (e) { toast('PDFの作成に失敗しました。'); }
+  btn.textContent = 'PDFを作成'; btn.disabled = items[cur].length === 0;
+});
+$('#save').addEventListener('click', async () => {
+  if (!pdfBlob || !dl) return;
+  try { await dl.save({filename:fileName(), data:pdfBlob}); toast('PDFを保存しました。'); }
+  catch (e) { if (e && e.code === 'declined') return; toast(e && e.code === 'host_unavailable' ? 'このアプリでは保存できません。ブラウザで開いてください。' : 'この画面では保存できませんでした。'); }
+});
+$('#submit').addEventListener('click', () => toast('デモのため送信はしていません。本番ではここでサーバーへ送信し、承認後にSharePointへ保存します。'));
+
+(async () => { try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dl = null; } if (pdfBlob) $('#save').hidden = !dl; })();
+render();
+}
+</script>
+</body>
+</html>
