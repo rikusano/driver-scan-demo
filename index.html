@@ -691,18 +691,23 @@ $('#make').addEventListener('click', async () => {
     const n = pdf.getPageCount(), d = doc();
     $('#resTxt').textContent = 'PDFを作成しました：' + n + 'ページ・' + (pdfBlob.size/1024/1024).toFixed(2) + 'MB' + (n < d.need ? '（' + d.name + 'はあと' + (d.need - n) + '枚必要です）' : '');
     $('#res').hidden = false;
-    $('#save').hidden = !dl;
   } catch (e) { toast('PDFの作成に失敗しました。'); }
   btn.textContent = 'PDFを作成'; btn.disabled = items[cur].length === 0;
 });
 $('#save').addEventListener('click', async () => {
-  if (!pdfBlob || !dl) return;
+  if (!pdfBlob) return;
+  if (!dl){
+    /* Claudeのページ外（GitHub Pages等）では通常のダウンロード */
+    const a = document.createElement('a'), u = URL.createObjectURL(pdfBlob);
+    a.href = u; a.download = fileName(); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000); return;
+  }
   try { await dl.save({filename:fileName(), data:pdfBlob}); toast('PDFを保存しました。'); }
   catch (e) { if (e && e.code === 'declined') return; toast(e && e.code === 'host_unavailable' ? 'このアプリでは保存できません。ブラウザで開いてください。' : 'この画面では保存できませんでした。'); }
 });
 $('#submit').addEventListener('click', () => toast('デモのため送信はしていません。本番ではここでサーバーへ送信し、承認後にSharePointへ保存します。'));
 
-(async () => { try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dl = null; } if (pdfBlob) $('#save').hidden = !dl; })();
+(async () => { try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dl = null; } })();
 render();
 }
 </script>
