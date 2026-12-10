@@ -15,13 +15,14 @@
    COLOUR white ground, ink, deep green action, mint header field, amber-brown warnings
    TYPE Noto Sans JP throughout, weight contrast for hierarchy
    LAYOUT one centred column (max 720px); full-screen scanner and corner editor on top */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1513);--ink:light-dark(#10131a,#e6eee9);--sub:light-dark(#4b5560,#a7b4ad);--line:light-dark(#dde3df,#2a3630);--field:light-dark(#dcf3e6,#13281f);--acc:light-dark(#0a7c52,#4fd39c);--accink:light-dark(#ffffff,#05140d);--card:light-dark(#f6f8f7,#16201b);--warn:light-dark(#9a4a06,#f2a65a);--warnbg:light-dark(#fff3e6,#2b1d0f);--ok:light-dark(#0a7c52,#4fd39c)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a111f);--ink:light-dark(#1a1d21,#e8edf3);--sub:light-dark(#5a6270,#9aa6b8);--line:light-dark(#e1e6ec,#23304a);--field:light-dark(#e6f4fd,#0f2238);--acc:light-dark(#0077be,#3db0f5);--accink:light-dark(#ffffff,#04121f);--card:light-dark(#f6f8fa,#111a2b);--navy:#0a111f;--brand:#0091e6;--warn:light-dark(#9a4a06,#f2a65a);--warnbg:light-dark(#fff3e6,#2b1d0f);--bad:light-dark(#b42318,#ff8a80);--badbg:light-dark(#fdecea,#2e1412);--info:light-dark(#00304d,#8cc3ef);--infobg:light-dark(#eef2f6,#16213a)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip}
-.top{background:var(--field);padding:20px max(16px,env(safe-area-inset-left)) 18px}
+.top{background:var(--navy);color:#fff;border-top:4px solid var(--brand);padding:20px max(16px,env(safe-area-inset-left)) 18px}
+.top .coname{margin:0 0 4px;font-size:clamp(16px,4vw,19px);font-weight:700;color:#7cc8f5}.top .lead{color:rgba(255,255,255,.78)}.top .lead b{color:#fff}.top a{color:#7cc8f5}
 .wrap{max-width:720px;margin:0 auto}
 h1{font-size:clamp(24px,6vw,34px);line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
 h2{font-size:19px;margin:0 0 10px}
@@ -69,25 +70,25 @@ dd{margin:0;font-size:14px;overflow-wrap:anywhere;font-weight:500}
 .res p{margin:0 0 10px;font-size:14px}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .note{font-size:13px;color:var(--sub);margin:14px 0 0}
-.ov{position:fixed;inset:0;z-index:20;background:#0b0f0d;color:#eef3f0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.ov{position:fixed;inset:0;z-index:20;background:#0a111f;color:#eef3f8;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .ov[hidden]{display:none}
 .edh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}
 .edh b{font-size:16px}
-.edh .mini{background:transparent;color:#eef3f0;border-color:#3a4640}
-.edh .mini.go{background:#4fd39c;border-color:#4fd39c;color:#05140d;font-weight:700}
+.edh .mini{background:transparent;color:#eef3f8;border-color:#2a3850}
+.edh .mini.go{background:#2ea8f0;border-color:#2ea8f0;color:#04121f;font-weight:700}
 .sw{flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:18px;min-height:0}
 .stage{position:relative;touch-action:none}
 .stage canvas{display:block;width:100%;height:100%}
 .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .hd{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;touch-action:none;cursor:grab;background:transparent;border:0;padding:0}
-.hd::after{content:"";position:absolute;inset:12px;border-radius:50%;background:#4fd39c;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
-.edm{min-height:44px;padding:4px 16px;font-size:14px;color:#c9d6cf;text-align:center}
+.hd::after{content:"";position:absolute;inset:12px;border-radius:50%;background:#2ea8f0;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.edm{min-height:44px;padding:4px 16px;font-size:14px;color:#c3cedc;text-align:center}
 .edm.warn{color:#f2b26a}
 .edb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 14px 14px}
-.edb .btn,.scf .btn{background:#18211d;color:#eef3f0;border-color:#33403a;font-size:14px;min-height:48px}
-.edb .btn.pri,.scf .btn.pri{background:#4fd39c;border-color:#4fd39c;color:#05140d;font-size:16px}
+.edb .btn,.scf .btn{background:#141e30;color:#eef3f8;border-color:#2a3850;font-size:14px;min-height:48px}
+.edb .btn.pri,.scf .btn.pri{background:#2ea8f0;border-color:#2ea8f0;color:#04121f;font-size:16px}
 .edb .btn.pri{grid-column:1/-1}
-.busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(11,15,13,.72);font-size:15px}
+.busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,17,31,.72);font-size:15px}
 .busy[hidden]{display:none}
 .vbox{flex:1;position:relative;min-height:0;overflow:hidden}
 .vbox video,.vbox canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -95,15 +96,15 @@ dd{margin:0;font-size:14px;overflow-wrap:anywhere;font-weight:500}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
 .flash.on{opacity:.85;transition:none}
 .scb{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;padding:10px 18px 16px}
-.shut{width:72px;height:72px;border-radius:50%;border:4px solid #eef3f0;background:#4fd39c;cursor:pointer;padding:0}
+.shut{width:72px;height:72px;border-radius:50%;border:4px solid #eef3f8;background:#2ea8f0;cursor:pointer;padding:0}
 .shut:active{transform:scale(.94)}
-.last{width:56px;height:56px;border-radius:8px;object-fit:cover;border:1px solid #3a4640;background:#18211d}
+.last{width:56px;height:56px;border-radius:8px;object-fit:cover;border:1px solid #2a3850;background:#141e30}
 .last[hidden]{visibility:hidden;display:block}
-.tog{justify-self:end;font:inherit;font-size:13px;min-height:44px;padding:4px 12px;border-radius:22px;border:1px solid #3a4640;background:#18211d;color:#eef3f0;cursor:pointer}
-.tog[aria-pressed=true]{border-color:#4fd39c;color:#4fd39c}
-.scf{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px;background:#0b0f0d;text-align:center;font-size:15px}
+.tog{justify-self:end;font:inherit;font-size:13px;min-height:44px;padding:4px 12px;border-radius:22px;border:1px solid #2a3850;background:#141e30;color:#eef3f8;cursor:pointer}
+.tog[aria-pressed=true]{border-color:#2ea8f0;color:#2ea8f0}
+.scf{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px;background:#0a111f;text-align:center;font-size:15px}
 .scf[hidden]{display:none}
-.scf p{margin:0;color:#c9d6cf}
+.scf p{margin:0;color:#c3cedc}
 .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(92vw,560px);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-size:14px;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.toast,.flash{transition:none}}
@@ -113,6 +114,7 @@ dd{margin:0;font-size:14px;overflow-wrap:anywhere;font-weight:500}
 <body>
 <header class="top">
   <div class="wrap">
+    <p class="coname"><span id="coName">株式会社A運送</span> 様</p>
     <h1>書類の提出（デモ）</h1>
     <p class="lead">スキャン・撮影するか、保存済みの写真・PDFを選ぶと、<b>この端末の中だけで</b>切り抜き・傾き補正をしてPDFにまとめます。画像はどこにも送信・保存されません。</p>
   </div>
@@ -180,7 +182,7 @@ dd{margin:0;font-size:14px;overflow-wrap:anywhere;font-weight:500}
   <div class="sw" id="sw">
     <div class="stage" id="stage">
       <canvas id="disp"></canvas>
-      <svg id="ovl"><polygon id="poly" fill="rgba(79,211,156,.16)" stroke="#4fd39c" stroke-width="2"/></svg>
+      <svg id="ovl"><polygon id="poly" fill="rgba(46,168,240,.16)" stroke="#2ea8f0" stroke-width="2"/></svg>
       <button class="hd" aria-label="左上の角"></button><button class="hd" aria-label="右上の角"></button><button class="hd" aria-label="右下の角"></button><button class="hd" aria-label="左下の角"></button>
     </div>
     <div class="busy" id="busy">読み込み中…</div>
@@ -640,8 +642,8 @@ function drawOverlay(q, ready){
   if (!q || !v.videoWidth) return;
   const s = Math.min(W / v.videoWidth, H / v.videoHeight), dw = v.videoWidth*s, dh = v.videoHeight*s, ox = (W-dw)/2, oy = (H-dh)/2;
   x.beginPath(); q.forEach(([px,py], i) => { const X = ox + px*dw, Y = oy + py*dh; i ? x.lineTo(X,Y) : x.moveTo(X,Y); }); x.closePath();
-  x.fillStyle = ready ? 'rgba(79,211,156,.28)' : 'rgba(79,211,156,.14)'; x.fill();
-  x.lineWidth = ready ? 4 : 2.5; x.strokeStyle = '#4fd39c'; x.stroke();
+  x.fillStyle = ready ? 'rgba(46,168,240,.28)' : 'rgba(46,168,240,.14)'; x.fill();
+  x.lineWidth = ready ? 4 : 2.5; x.strokeStyle = '#2ea8f0'; x.stroke();
 }
 function tick(){
   if (!sc.stream) return;
@@ -795,7 +797,9 @@ $('#pages').addEventListener('click', e => {
   else if (a === 'retake'){ replaceIdx = i; $('#cam').click(); }
 });
 $('#nm').addEventListener('input', () => { pdfBlob = null; $('#res').hidden = true; $('#fn').textContent = fileName(); $('#fp').textContent = folder(); });
-$('#co').addEventListener('change', render);
+const showCo = () => { $('#coName').textContent = $('#co').value; };
+showCo();
+$('#co').addEventListener('change', () => { showCo(); render(); });
 
 /* ---------- PDF作成 ---------- */
 $('#make').addEventListener('click', async () => {
