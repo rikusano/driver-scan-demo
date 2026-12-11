@@ -202,12 +202,14 @@ dd{margin:0;font-size:14px;overflow-wrap:anywhere;font-weight:500}
 {
 const $ = s => document.querySelector(s);
 const DOCS = [
-  {id:'license', name:'運転免許証', need:2, labels:['表面','裏面'], hint:'表面→裏面の順に2枚。1つのPDFにまとめます。'},
-  {id:'shaken', name:'車検証', need:1, labels:[], hint:'書類の全体が写るように撮影してください。'},
-  {id:'hoken', name:'任意保険証券', need:1, labels:[], hint:'複数ページある場合はすべて撮影・選択してください。順番は後から入れ替えられます。'}
+  {id:'license', name:'運転免許証', tab:'免許証', need:2, labels:['表面','裏面'], hint:'表面→裏面の順に2枚。1つのPDFにまとめます。'},
+  {id:'shaken', name:'車検証', need:1, labels:[], hint:'電子車検証（ICタグ付きの小さいカード状の用紙）の表面を、全体が写るように撮影してください。'},
+  {id:'kiroku', name:'自動車検査証記録事項', tab:'記録事項', need:1, labels:[], hint:'電子車検証には車検の有効期限・所有者・使用者が載っていないため、車検証と一緒に交付される「自動車検査証記録事項」で確認します。複数ページある場合はすべて撮影・選択してください。'},
+  {id:'jibai', name:'自賠責保険証明書', tab:'自賠責', need:1, labels:[], hint:'保険期間と対象の車両が写るように、全体を撮影してください。'},
+  {id:'hoken', name:'任意保険証券', tab:'任意保険', need:1, labels:[], hint:'複数ページある場合はすべて撮影・選択してください。順番は後から入れ替えられます。'}
 ];
 const CV_URL = 'https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js';
-const items = {license:[], shaken:[], hoken:[]};
+const items = Object.fromEntries(DOCS.map(d => [d.id, []]));
 let cur = 'license', replaceIdx = -1, queue = [], ed = null, pdfBlob = null, dl = null, CV = null;
 const MAXSRC = 2400, MAXOUT = 2200, MAXBYTES = 25*1024*1024;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -248,7 +250,7 @@ function render(){
   $('#tabs').innerHTML = DOCS.map(d => {
     const n = pagesOf(d.id), ok = n >= d.need;
     const st = n === 0 ? '未提出' : ok ? n + 'ページ ✓' : 'あと' + (d.need - n) + '枚';
-    return '<button class="tab' + (ok ? ' done' : '') + '" role="tab" aria-selected="' + (d.id === cur) + '" data-id="' + d.id + '">' + d.name + '<small>' + st + '</small></button>';
+    return '<button class="tab' + (ok ? ' done' : '') + '" role="tab" aria-selected="' + (d.id === cur) + '" data-id="' + d.id + '">' + (d.tab || d.name) + '<small>' + st + '</small></button>';
   }).join('');
   $('#hint').textContent = doc().hint;
   const list = items[cur], labels = doc().labels;
